@@ -1,0 +1,73 @@
+<!doctype html>
+<meta charset="utf-8">
+<link rel="stylesheet" href="popup.css">
+<main>
+  <header>
+    <img src="icons/icon48.png" alt="" width="34" height="34">
+    <div class="brand">
+      <h1>Voice Translate</h1>
+      <p>Live subtitles for any tab</p>
+    </div>
+    <span id="statePill" class="pill off">Off</span>
+  </header>
+
+  <p id="pinHint" class="tip" hidden>Keep the pink icon visible: click 🧩 in Chrome's toolbar, then the pin next to Voice Translate.</p>
+
+  <section class="hero">
+    <button id="toggle" class="primary">Start subtitles</button>
+    <p id="where" class="where"></p>
+    <button type="button" id="openFiles" class="file-link">Transcribe a file instead (audio or video) →</button>
+    <div id="error" class="error-box" hidden>
+      <strong id="errorTitle"></strong>
+      <span id="errorText"></span>
+    </div>
+  </section>
+
+  <section>
+    <h2>Video language</h2>
+    <div class="chips" id="sourceLang" role="radiogroup" aria-label="Video language">
+      <button type="button" role="radio" data-value="auto">Auto</button>
+      <button type="button" role="radio" data-value="en">English</button>
+      <button type="button" role="radio" data-value="vi">Tiếng Việt</button>
+      <button type="button" role="radio" data-value="ko">한국어</button>
+      <button type="button" role="radio" data-value="ja">日本語</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>Show subtitles in</h2>
+    <div class="chips" id="targets" aria-label="Subtitle languages">
+      <button type="button" data-value="en" aria-pressed="false">English</button>
+      <button type="button" data-value="vi" aria-pressed="false">Tiếng Việt</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>Appearance</h2>
+    <div class="preview" aria-hidden="true">
+      <div id="previewBox" class="cap-box"></div>
+    </div>
+    <div class="setting">
+      <span>Text size</span>
+      <div class="seg" id="textSize" role="radiogroup" aria-label="Text size">
+        <button type="button" role="radio" data-value="S">S</button>
+        <button type="button" role="radio" data-value="M">M</button>
+        <button type="button" role="radio" data-value="L">L</button>
+        <button type="button" role="radio" data-value="XL">XL</button>
+      </div>
+    </div>
+    <label class="setting switch">
+      <span>Show original text</span>
+      <input type="checkbox" id="showOriginal" role="switch">
+    </label>
+  </section>
+
+  <footer>
+    <details>
+      <summary>Server</summary>
+      <input type="text" id="serverUrl" spellcheck="false" aria-label="Server address">
+    </details>
+    <span class="hint">Shortcut <kbd>Alt</kbd><kbd>Shift</kbd><kbd>T</kbd></span>
+  </footer>
+</main>
+<script type="module" src="popup.js"></script>

@@ -1,0 +1,13 @@
+# Python environment and caches
+server/.venv/
+__pycache__/
+*.pyc
+
+# Downloaded / converted AI models (several GB; fetched automatically on first start)
+server/models/
+
+# Server logs: they contain the text of everything that was transcribed
+server/logs/
+
+# macOS
+.DS_Store

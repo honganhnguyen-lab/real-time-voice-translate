@@ -1,0 +1,14 @@
+fastapi>=0.110
+uvicorn[standard]>=0.29
+python-multipart>=0.0.9  # file uploads
+av>=12  # reads audio from video/audio files
+numpy>=1.26
+torch>=2.2
+transformers>=4.40
+sentencepiece>=0.2
+# Apple Silicon: Metal-accelerated Whisper
+mlx-whisper>=0.4 ; sys_platform == "darwin" and platform_machine == "arm64"
+# Apple Silicon: context-aware translator (Qwen3-4B)
+mlx-lm>=0.20 ; sys_platform == "darwin" and platform_machine == "arm64"
+# NVIDIA GPU / CPU: CTranslate2-based Whisper
+faster-whisper>=1.0.3

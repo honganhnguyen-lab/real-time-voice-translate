@@ -1,0 +1,541 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Transcribe a File · Voice Translate</title>
+<link rel="icon" href="/icon.png">
+<style>
+  /* Same pink brand as the extension; one centered column, the player gets the full width. */
+  :root {
+    color-scheme: light;
+    --bg: #fbf6f8;
+    --card: #ffffff;
+    --surface: #f6edf1;
+    --line: #ecdde4;
+    --ink: #221a1e;
+    --muted: #7d6c74;
+    --accent: #ec4f8e;
+    --accent-ink: #ffffff;
+    --accent-soft: #fde3ee;
+    --danger: #c62828;
+    --danger-soft: #fdecea;
+    --ok: #2e7d32;
+    --cap-bg: rgba(14, 10, 13, .9);
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", "Apple SD Gothic Neo",
+      "Noto Sans KR", "Hiragino Sans", "Noto Sans JP", sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --bg: #151113;
+      --card: #1e181b;
+      --surface: #2a2226;
+      --line: #3a2f35;
+      --ink: #f5edf1;
+      --muted: #b3a2aa;
+      --accent: #ff6aa4;
+      --accent-ink: #1b1619;
+      --accent-soft: #42222f;
+      --danger: #ff8a80;
+      --danger-soft: #3a1f1f;
+      --ok: #81c784;
+    }
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 var(--font); }
+  main { max-width: 960px; margin: 0 auto; padding: 32px 20px 64px; display: grid; gap: 20px; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:focus-visible, input:focus-visible, label.drop:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  header { display: flex; align-items: center; gap: 14px; }
+  header img { width: 44px; height: 44px; border-radius: 11px; }
+  h1 { margin: 0; font-size: 22px; letter-spacing: -.01em; }
+  header p { margin: 0; color: var(--muted); font-size: 14px; }
+
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 20px; display: grid; gap: 18px; }
+  h2 { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+  .field { display: grid; gap: 8px; }
+
+  .drop {
+    display: grid; place-items: center; gap: 6px; padding: 28px 16px; text-align: center; cursor: pointer;
+    border: 2px dashed var(--line); border-radius: 14px; background: var(--surface); transition: border-color .15s, background .15s;
+  }
+  .drop:hover, .drop.over { border-color: var(--accent); background: var(--accent-soft); }
+  .drop strong { font-size: 16px; }
+  .drop span { color: var(--muted); font-size: 13px; }
+  .drop input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+  .picked { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: var(--surface); }
+  .picked .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+  .picked .size { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+  .link { border: 0; background: none; color: var(--accent); font-weight: 600; padding: 0; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chips button { padding: 7px 13px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); font-size: 14px; }
+  .chips button:hover { border-color: var(--accent); }
+  .chips button[aria-checked="true"], .chips button[aria-pressed="true"] {
+    background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600;
+  }
+  .options { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  @media (max-width: 640px) { .options { grid-template-columns: 1fr; } }
+
+  .primary {
+    padding: 13px 18px; border: 0; border-radius: 12px; font-size: 15px; font-weight: 700;
+    background: var(--accent); color: var(--accent-ink);
+  }
+  .primary:disabled { opacity: .5; cursor: default; }
+  .secondary { padding: 8px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); font-size: 14px; font-weight: 600; }
+  .secondary:hover { border-color: var(--accent); }
+
+  /* Progress */
+  .steps { display: flex; gap: 6px; flex-wrap: wrap; font-size: 13px; }
+  .steps li { list-style: none; padding: 4px 10px; border-radius: 999px; background: var(--surface); color: var(--muted); }
+  .steps li.now { background: var(--accent-soft); color: var(--ink); font-weight: 600; }
+  .steps li.done { color: var(--ok); }
+  .steps li.done::before { content: "✓ "; }
+  .steps { margin: 0; padding: 0; }
+  .bar { height: 8px; border-radius: 999px; background: var(--surface); overflow: hidden; }
+  .bar div { height: 100%; width: 0; background: var(--accent); border-radius: 999px; transition: width .4s ease; }
+  .meta { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+  .error { padding: 12px 14px; border-radius: 10px; background: var(--danger-soft); color: var(--danger); font-weight: 600; }
+
+  /* Player with the same caption box as the extension */
+  .stage { position: relative; background: #000; border-radius: 12px; overflow: hidden; }
+  .stage video { display: block; width: 100%; aspect-ratio: 16 / 9; max-height: 70vh; object-fit: contain; background: #000; }
+  .stage.audio {
+    display: grid; gap: 14px; align-content: start; min-height: 150px; padding: 16px;
+    background: linear-gradient(160deg, #4a3a5c 0%, #2a2f4a 55%, #1d2233 100%);
+  }
+  .stage.audio audio { width: 100%; }
+  .caption {
+    position: absolute; left: 50%; bottom: max(9%, 64px); transform: translateX(-50%); width: 90%; /* clears the control bar */
+    display: flex; flex-direction: column; gap: .12em; padding: .4em .7em; border-radius: .4em;
+    background: var(--cap-bg); color: #fff; text-align: left; line-height: 1.4; pointer-events: none;
+    font-family: var(--font); font-size: clamp(14px, 2.4vw, 24px);
+  }
+  /* Audio has no picture to sit on: the captions go under the controls instead of over them. */
+  .stage.audio .caption { position: static; transform: none; width: 100%; }
+  .stage:fullscreen .caption { font-size: clamp(18px, 3vw, 40px); }
+  .stage:fullscreen video { max-height: none; height: 100%; }
+  .cap-row { display: flex; align-items: baseline; gap: .45em; font-weight: 650; }
+  .cap-orig { font-size: .68em; font-weight: 500; color: #ffc6dc; }
+  .cap-tag {
+    flex: none; padding: .14em .4em; border-radius: .35em; min-width: 1.6em; text-align: center;
+    background: #ff5c9a; color: #fff; font-size: .5em; font-weight: 700; letter-spacing: .06em;
+    line-height: 1.2; position: relative; top: -.15em;
+  }
+  .cap-tag.vi { background: #8f6bff; }
+  .toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .toolbar .spacer { flex: 1; }
+  .switch { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
+  .switch input {
+    appearance: none; width: 36px; height: 20px; margin: 0; border-radius: 999px; background: var(--line); position: relative; cursor: pointer;
+  }
+  .switch input::after {
+    content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff;
+    box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: transform .15s;
+  }
+  .switch input:checked { background: var(--accent); }
+  .switch input:checked::after { transform: translateX(16px); }
+
+  /* Transcript */
+  .transcript { display: grid; gap: 2px; max-height: 60vh; overflow-y: auto; margin: 0 -8px; padding: 0 8px; }
+  .line { display: grid; grid-template-columns: 64px 1fr; gap: 12px; padding: 8px 10px; border-radius: 10px; }
+  .line:hover { background: var(--surface); }
+  .line.active { background: var(--accent-soft); }
+  .time { border: 0; background: none; padding: 0; color: var(--accent); font: 600 13px var(--mono); text-align: left; align-self: start; padding-top: 2px; }
+  .texts { display: grid; gap: 2px; min-width: 0; }
+  .texts .orig { color: var(--muted); font-size: 13px; }
+  .texts .tr { display: flex; gap: 8px; align-items: baseline; }
+  .texts .tr .cap-tag { font-size: 10px; top: 0; }
+  .pending { color: var(--muted); font-style: italic; }
+  .empty { color: var(--muted); text-align: center; padding: 24px; }
+
+  @media (prefers-reduced-motion: reduce) { .bar div, .switch input::after { transition: none; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <img src="/icon.png" alt="">
+    <div>
+      <h1>Transcribe a file</h1>
+      <p>Audio or video in, subtitles out. Runs on your Mac; nothing is uploaded to the internet.</p>
+    </div>
+  </header>
+
+  <section class="card" id="setup">
+    <div class="field">
+      <h2>File</h2>
+      <label class="drop" id="drop">
+        <input type="file" id="file" accept="audio/*,video/*,.mkv,.webm,.mov,.m4a">
+        <strong>Drop an audio or video file here</strong>
+        <span>or click to choose · MP4, MOV, MKV, WebM, MP3, M4A, WAV</span>
+      </label>
+      <div class="picked" id="picked" hidden>
+        <span class="name" id="pickedName"></span>
+        <span class="size" id="pickedSize"></span>
+        <button type="button" class="link" id="change">Change</button>
+      </div>
+    </div>
+    <div class="options">
+      <div class="field">
+        <h2>Language spoken</h2>
+        <div class="chips" id="sourceLang" role="radiogroup" aria-label="Language spoken">
+          <button type="button" role="radio" data-value="auto">Auto</button>
+          <button type="button" role="radio" data-value="en">English</button>
+          <button type="button" role="radio" data-value="vi">Tiếng Việt</button>
+          <button type="button" role="radio" data-value="ko">한국어</button>
+          <button type="button" role="radio" data-value="ja">日本語</button>
+        </div>
+      </div>
+      <div class="field">
+        <h2>Subtitles in</h2>
+        <div class="chips" id="targets" aria-label="Subtitle languages">
+          <button type="button" data-value="en" aria-pressed="false">English</button>
+          <button type="button" data-value="vi" aria-pressed="false">Tiếng Việt</button>
+        </div>
+      </div>
+    </div>
+    <button type="button" class="primary" id="start" disabled>Transcribe and translate</button>
+  </section>
+
+  <section class="card" id="progress" hidden>
+    <h2>Progress</h2>
+    <ol class="steps" id="steps">
+      <li data-step="reading">Reading file</li>
+      <li data-step="transcribing">Transcribing</li>
+      <li data-step="translating">Translating</li>
+      <li data-step="done">Done</li>
+    </ol>
+    <div class="bar"><div id="barFill"></div></div>
+    <div class="meta"><span id="statusText">Uploading…</span><span id="elapsed"></span></div>
+    <div class="error" id="error" hidden></div>
+  </section>
+
+  <section class="card" id="result" hidden>
+    <div class="stage" id="stage">
+      <div class="caption" id="caption" hidden></div>
+    </div>
+    <div class="toolbar">
+      <label class="switch"><input type="checkbox" id="showOriginal" checked> Show original text</label>
+      <button type="button" class="secondary" id="fullscreen" hidden>Fullscreen</button>
+      <span class="spacer"></span>
+      <span id="downloads" class="toolbar"></span>
+    </div>
+    <h2>Transcript</h2>
+    <div class="transcript" id="transcript"><p class="empty">Text appears here as soon as it's ready.</p></div>
+    <button type="button" class="secondary" id="another" hidden>Transcribe another file</button>
+  </section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const LANG_NAMES = { en: 'English', vi: 'Vietnamese', ko: 'Korean', ja: 'Japanese' };
+const STEP_ORDER = ['reading', 'transcribing', 'translating', 'done'];
+
+const state = { file: null, source: 'auto', targets: ['en'], job: null, media: null, showOriginal: true };
+try {
+  const saved = JSON.parse(localStorage.getItem('vt-file-prefs') || '{}');
+  if (saved.source) state.source = saved.source;
+  if (Array.isArray(saved.targets) && saved.targets.length) state.targets = saved.targets;
+} catch { /* storage unavailable: use defaults */ }
+
+function savePrefs() {
+  try { localStorage.setItem('vt-file-prefs', JSON.stringify({ source: state.source, targets: state.targets })); } catch {}
+}
+
+function el(tag, cls, text) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text != null) n.textContent = text;
+  return n;
+}
+
+function clock(sec, withHours) {
+  sec = Math.max(0, sec);
+  const h = Math.floor(sec / 3600), m = Math.floor(sec / 60) % 60, s = Math.floor(sec % 60);
+  const mm = String(m).padStart(2, '0'), ss = String(s).padStart(2, '0');
+  return h || withHours ? `${h}:${mm}:${ss}` : `${m}:${ss}`;
+}
+
+function sizeText(bytes) {
+  return bytes > 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : bytes > 1e6 ? `${(bytes / 1e6).toFixed(0)} MB` : `${Math.ceil(bytes / 1e3)} KB`;
+}
+
+// ---- Setup -------------------------------------------------------------------------------
+
+function renderChoices() {
+  for (const b of $('sourceLang').children) b.setAttribute('aria-checked', String(b.dataset.value === state.source));
+  for (const b of $('targets').children) b.setAttribute('aria-pressed', String(state.targets.includes(b.dataset.value)));
+  $('start').disabled = !state.file;
+}
+
+function pick(file) {
+  if (!file) return;
+  state.file = file;
+  $('pickedName').textContent = file.name;
+  $('pickedSize').textContent = sizeText(file.size);
+  $('drop').hidden = true;
+  $('picked').hidden = false;
+  renderChoices();
+}
+
+$('file').addEventListener('change', (e) => pick(e.target.files[0]));
+$('change').addEventListener('click', () => $('file').click());
+for (const ev of ['dragenter', 'dragover']) {
+  $('drop').addEventListener(ev, (e) => { e.preventDefault(); $('drop').classList.add('over'); });
+}
+for (const ev of ['dragleave', 'drop']) {
+  $('drop').addEventListener(ev, (e) => { e.preventDefault(); $('drop').classList.remove('over'); });
+}
+$('drop').addEventListener('drop', (e) => pick(e.dataTransfer.files[0]));
+$('sourceLang').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  state.source = b.dataset.value;
+  savePrefs();
+  renderChoices();
+});
+$('targets').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  const on = state.targets.includes(b.dataset.value);
+  const next = on ? state.targets.filter((t) => t !== b.dataset.value) : [...state.targets, b.dataset.value];
+  if (!next.length) return; // keep at least one
+  state.targets = ['en', 'vi'].filter((t) => next.includes(t));
+  savePrefs();
+  renderChoices();
+});
+
+// ---- Running a job -----------------------------------------------------------------------
+
+async function start() {
+  $('start').disabled = true;
+  $('setup').hidden = true;
+  $('progress').hidden = false;
+  $('error').hidden = true;
+  $('result').hidden = false;
+  setupPlayer(state.file);
+
+  const form = new FormData();
+  form.append('file', state.file);
+  form.append('source_lang', state.source);
+  form.append('target_langs', state.targets.join(','));
+  $('statusText').textContent = `Uploading ${sizeText(state.file.size)}…`;
+  try {
+    const res = await fetch('/api/jobs', { method: 'POST', body: form });
+    if (!res.ok) throw new Error(`The server refused the file (${res.status}).`);
+    const job = await res.json();
+    $('elapsed').textContent = `${job.asr.split(' (')[0]} · ${job.mt.split(' (')[0]}`;
+    poll(job.id);
+  } catch (err) {
+    showError(err.message.includes('fetch')
+      ? "Can't reach the translation server. Start it in Terminal with: python server.py"
+      : err.message);
+  }
+}
+$('start').addEventListener('click', start);
+
+async function poll(id) {
+  try {
+    const res = await fetch(`/api/jobs/${id}`);
+    if (!res.ok) throw new Error((await res.json()).detail || `Error ${res.status}`);
+    const job = await res.json();
+    state.job = job;
+    renderProgress(job);
+    renderTranscript(job);
+    if (job.status === 'error') return showError(job.error);
+    if (job.status === 'done') return finish(job);
+    setTimeout(() => poll(id), 1000);
+  } catch (err) {
+    showError(err.message);
+  }
+}
+
+function renderProgress(job) {
+  const idx = STEP_ORDER.indexOf(job.status);
+  for (const li of $('steps').children) {
+    const i = STEP_ORDER.indexOf(li.dataset.step);
+    li.className = i < idx || job.status === 'done' ? 'done' : i === idx ? 'now' : '';
+  }
+  // Transcribing is most of the work; translating the rest.
+  const overall = job.status === 'reading' ? 0.02
+    : job.status === 'transcribing' ? 0.02 + job.progress * 0.68
+      : job.status === 'translating' ? 0.7 + job.progress * 0.3 : job.status === 'done' ? 1 : 0;
+  $('barFill').style.width = `${Math.round(overall * 100)}%`;
+  const lang = job.language ? ` · ${LANG_NAMES[job.language] || job.language}` : '';
+  const text = {
+    queued: 'Waiting…',
+    reading: 'Reading the audio…',
+    transcribing: `Transcribing ${clock(job.progress * job.duration)} of ${clock(job.duration)}${lang}`,
+    translating: `Translating line ${Math.round(job.progress * job.segments.length)} of ${job.segments.length}${lang}`,
+    done: `Done: ${job.segments.length} lines from ${clock(job.duration)} of audio${lang}`,
+    error: 'Stopped',
+  }[job.status];
+  $('statusText').textContent = text;
+  const model = $('elapsed').dataset.model || $('elapsed').textContent;
+  $('elapsed').dataset.model = model;
+  $('elapsed').textContent = `${model} · ${clock(job.elapsed)} elapsed`;
+}
+
+function showError(message) {
+  $('error').textContent = message;
+  $('error').hidden = false;
+  $('another').hidden = false;
+}
+
+function finish(job) {
+  renderDownloads(job);
+  $('another').hidden = false;
+  updateCaption();
+}
+
+$('another').addEventListener('click', () => location.reload());
+
+// ---- Player and captions -----------------------------------------------------------------
+
+function setupPlayer(file) {
+  const isVideo = file.type.startsWith('video') || /\.(mp4|mov|mkv|webm|m4v)$/i.test(file.name);
+  const media = document.createElement(isVideo ? 'video' : 'audio');
+  media.controls = true;
+  media.src = URL.createObjectURL(file);
+  if (isVideo) media.setAttribute('controlsList', 'nofullscreen'); // our fullscreen keeps the captions visible
+  $('stage').classList.toggle('audio', !isVideo);
+  $('stage').prepend(media);
+  $('fullscreen').hidden = !isVideo;
+  media.addEventListener('timeupdate', updateCaption);
+  media.addEventListener('seeked', updateCaption);
+  state.media = media;
+}
+
+$('fullscreen').addEventListener('click', () => $('stage').requestFullscreen?.());
+$('showOriginal').addEventListener('change', (e) => {
+  state.showOriginal = e.target.checked;
+  updateCaption();
+  if (state.job) renderTranscript(state.job);
+});
+
+function activeIndex(t) {
+  const segs = state.job?.segments || [];
+  let lo = 0, hi = segs.length - 1, found = -1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (segs[mid].start <= t) { found = mid; lo = mid + 1; } else hi = mid - 1;
+  }
+  // Keep a line up a moment after it ends, like normal subtitles, unless the next one starts.
+  return found >= 0 && t <= segs[found].end + 0.6 ? found : -1;
+}
+
+function linesFor(seg) {
+  const job = state.job;
+  const langs = job.target_langs;
+  const rows = langs.map((t) => [t, seg.translations[t] || (t === job.language ? seg.text : '')]).filter(([, x]) => x);
+  if (!rows.length) rows.push([null, seg.text]); // not translated yet: show what was said
+  const orig = state.showOriginal && !langs.includes(job.language) ? seg.text : '';
+  return { rows, orig, tagged: langs.length > 1 };
+}
+
+let lastActive = -2;
+function updateCaption() {
+  if (!state.media || !state.job) return;
+  const i = activeIndex(state.media.currentTime);
+  const cap = $('caption');
+  cap.replaceChildren();
+  if (i >= 0) {
+    const { rows, orig, tagged } = linesFor(state.job.segments[i]);
+    for (const [lang, text] of rows) {
+      const row = el('div', 'cap-row');
+      if (tagged && lang) row.append(el('span', `cap-tag ${lang}`, lang.toUpperCase()));
+      row.append(text);
+      cap.append(row);
+    }
+    if (orig) cap.append(el('div', 'cap-orig', orig));
+  }
+  cap.hidden = i < 0;
+  if (i !== lastActive) {
+    document.querySelector('.line.active')?.classList.remove('active');
+    const row = document.querySelector(`.line[data-i="${i}"]`);
+    row?.classList.add('active');
+    if (row && !state.media.paused) row.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    lastActive = i;
+  }
+}
+
+// ---- Transcript and downloads -------------------------------------------------------------
+
+function renderTranscript(job) {
+  const box = $('transcript');
+  if (!job.segments.length) return;
+  box.replaceChildren();
+  job.segments.forEach((seg, i) => {
+    const line = el('div', 'line');
+    line.dataset.i = i;
+    const time = el('button', 'time', clock(seg.start));
+    time.type = 'button';
+    time.title = 'Play from here';
+    time.addEventListener('click', () => {
+      state.media.currentTime = seg.start;
+      state.media.play();
+    });
+    const texts = el('div', 'texts');
+    const { rows, orig, tagged } = linesFor(seg);
+    const translating = job.status !== 'done' && !Object.keys(seg.translations).length && job.target_langs.some((t) => t !== job.language);
+    for (const [lang, text] of rows) {
+      const row = el('div', 'tr');
+      if (tagged && lang) row.append(el('span', `cap-tag ${lang}`, lang.toUpperCase()));
+      row.append(el('span', translating && !lang ? 'pending' : null, text));
+      texts.append(row);
+    }
+    if (orig && Object.keys(seg.translations).length) texts.append(el('div', 'orig', orig));
+    line.append(time, texts);
+    box.append(line);
+  });
+  lastActive = -2;
+  updateCaption();
+}
+
+function srtTime(sec) {
+  const ms = Math.round(sec * 1000);
+  const h = Math.floor(ms / 3600000), m = Math.floor(ms / 60000) % 60, s = Math.floor(ms / 1000) % 60;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')},${String(ms % 1000).padStart(3, '0')}`;
+}
+
+function download(name, text) {
+  const a = el('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+function renderDownloads(job) {
+  const base = job.filename.replace(/\.[^.]+$/, '');
+  const srt = (pick) => job.segments.map((s, i) => `${i + 1}\n${srtTime(s.start)} --> ${srtTime(s.end)}\n${pick(s)}\n`).join('\n');
+  const box = $('downloads');
+  box.replaceChildren();
+  const add = (label, name, text) => {
+    const b = el('button', 'secondary', label);
+    b.type = 'button';
+    b.addEventListener('click', () => download(name, text));
+    box.append(b);
+  };
+  for (const t of job.target_langs) {
+    if (t === job.language) continue;
+    add(`${LANG_NAMES[t]} .srt`, `${base}.${t}.srt`, srt((s) => s.translations[t] || s.text));
+  }
+  add(`${LANG_NAMES[job.language] || 'Original'} .srt`, `${base}.${job.language}.srt`, srt((s) => s.text));
+  const txt = job.segments.map((s) => {
+    const parts = [`[${clock(s.start, true)}] ${s.text}`];
+    for (const t of job.target_langs) if (t !== job.language) parts.push(`    ${t.toUpperCase()}: ${s.translations[t] || ''}`);
+    return parts.join('\n');
+  }).join('\n');
+  add('Transcript .txt', `${base}.transcript.txt`, txt);
+}
+
+renderChoices();
+</script>
+</body>
+</html>

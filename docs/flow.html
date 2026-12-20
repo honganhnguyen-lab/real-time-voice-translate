@@ -1,0 +1,292 @@
+<title>Voice Translate Flow</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+  /* Layout: one reading column; diagrams break out wider and scroll sideways on phones. */
+  :root {
+    --paper: #f6f7f5;
+    --surface: #ffffff;
+    --ink: #1c2420;
+    --muted: #5b6862;
+    --line: #c9d1cc;
+    --zone-browser: #e8eff2;
+    --zone-server: #f3ece3;
+    --audio: #c2570c;
+    --text: #0f766e;
+    --control: #6b7280;
+    --font-display: "Bricolage Grotesque", "Avenir Next", system-ui, sans-serif;
+    --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --paper: #141917;
+      --surface: #1d2421;
+      --ink: #e6ece9;
+      --muted: #9aa8a1;
+      --line: #3a4541;
+      --zone-browser: #18232a;
+      --zone-server: #261f18;
+      --audio: #f08a45;
+      --text: #3cc4b4;
+      --control: #9ca3af;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --paper: #141917;
+    --surface: #1d2421;
+    --ink: #e6ece9;
+    --muted: #9aa8a1;
+    --line: #3a4541;
+    --zone-browser: #18232a;
+    --zone-server: #261f18;
+    --audio: #f08a45;
+    --text: #3cc4b4;
+    --control: #9ca3af;
+  }
+
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font: 16px/1.6 var(--font-body);
+    padding-block: 40px 64px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .page { max-width: 1040px; margin: 0 auto; display: grid; gap: 40px; }
+  .prose { max-width: 68ch; }
+  h1, h2 { font-family: var(--font-display); text-wrap: balance; margin: 0; line-height: 1.15; }
+  h1 { font-size: clamp(30px, 5vw, 44px); }
+  h2 { font-size: 24px; }
+  p { margin: 0; }
+  header { display: grid; gap: 12px; }
+  .lede { color: var(--muted); font-size: 18px; }
+  section { display: grid; gap: 16px; }
+  code, .mono { font-family: var(--font-mono); font-size: .88em; }
+
+  .legend { display: flex; flex-wrap: wrap; gap: 8px 24px; font-size: 14px; color: var(--muted); }
+  .legend span { display: inline-flex; align-items: center; gap: 8px; }
+  .legend i { width: 28px; height: 3px; border-radius: 2px; display: inline-block; }
+  .legend .audio i { background: var(--audio); }
+  .legend .text i { background: var(--text); }
+  .legend .control i { background: var(--control); }
+
+  .figure { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  .figure svg { display: block; width: 100%; min-width: 760px; height: auto; }
+
+  svg .zone-browser { fill: var(--zone-browser); }
+  svg .zone-server { fill: var(--zone-server); }
+  svg .zone-label { fill: var(--muted); font: 600 12px var(--font-body); letter-spacing: .08em; }
+  svg .box { fill: var(--surface); stroke: var(--line); stroke-width: 1.5; }
+  svg .box-title { fill: var(--ink); font: 600 15px var(--font-body); }
+  svg .box-file { fill: var(--text); font: 500 12px var(--font-mono); }
+  svg .box-desc { fill: var(--muted); font: 400 12px var(--font-body); }
+  svg .wire { fill: none; stroke-width: 2.25; }
+  svg .wire.audio { stroke: var(--audio); }
+  svg .wire.text { stroke: var(--text); }
+  svg .wire.control { stroke: var(--control); }
+  svg .head-audio { fill: var(--audio); }
+  svg .head-text { fill: var(--text); }
+  svg .head-control { fill: var(--control); }
+  svg .badge circle { stroke: none; }
+  svg .badge.audio circle { fill: var(--audio); }
+  svg .badge.text circle { fill: var(--text); }
+  svg .badge.control circle { fill: var(--control); }
+  svg .badge text { fill: var(--surface); font: 600 11px var(--font-body); text-anchor: middle; dominant-baseline: central; }
+  svg .wire-label { fill: var(--muted); font: 500 12px var(--font-body); text-anchor: middle; }
+
+  ol.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; counter-reset: step; }
+  ol.steps li { display: grid; grid-template-columns: 28px 1fr; gap: 12px; align-items: start; }
+  ol.steps li::before {
+    counter-increment: step; content: counter(step);
+    width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center;
+    font: 600 12px var(--font-body); color: var(--surface); background: var(--c, var(--control));
+    margin-top: 2px; font-variant-numeric: tabular-nums;
+  }
+  ol.steps li.audio { --c: var(--audio); }
+  ol.steps li.text { --c: var(--text); }
+  ol.steps .where { color: var(--muted); }
+  .phase { font: 600 12px var(--font-body); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-top: 8px; }
+
+  svg .axis { stroke: var(--line); stroke-width: 1; }
+  svg .tick { fill: var(--muted); font: 400 12px var(--font-mono); text-anchor: middle; font-variant-numeric: tabular-nums; }
+  svg .seg-final { fill: color-mix(in srgb, var(--text) 22%, var(--surface)); stroke: var(--text); stroke-width: 1.5; }
+  svg .seg-pending { fill: var(--surface); stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 5 4; }
+  svg .seg-text { fill: var(--ink); font: 500 14px var(--font-body); text-anchor: middle; dominant-baseline: central; }
+  svg .guard { fill: color-mix(in srgb, var(--audio) 14%, transparent); }
+  svg .guard-edge { stroke: var(--audio); stroke-width: 1.5; stroke-dasharray: 3 3; }
+  svg .note { fill: var(--muted); font: 400 13px var(--font-body); }
+  svg .note-strong { fill: var(--ink); font: 600 13px var(--font-body); }
+  svg .bracket { fill: none; stroke: var(--muted); stroke-width: 1.25; }
+  svg .cut { stroke: var(--ink); stroke-width: 2; }
+</style>
+
+<div class="page">
+  <header class="prose">
+    <h1>How a spoken sentence becomes a subtitle</h1>
+    <p class="lede">The extension records the tab's audio and streams it to a Python server on your machine. The server sends back text, which the extension draws on the page. The numbers on the arrows follow one sentence through the system.</p>
+  </header>
+
+  <section>
+    <div class="legend" aria-label="Arrow colors">
+      <span class="audio"><i></i>Audio</span>
+      <span class="text"><i></i>Text and subtitles</span>
+      <span class="control"><i></i>Start and settings</span>
+    </div>
+    <div class="figure">
+      <svg viewBox="0 0 1000 600" role="img" aria-label="Flow from the Chrome extension to the Python server and back">
+        <defs>
+          <marker id="h-audio" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head-audio" d="M0,0 L10,5 L0,10 z"/></marker>
+          <marker id="h-text" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head-text" d="M0,0 L10,5 L0,10 z"/></marker>
+          <marker id="h-control" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head-control" d="M0,0 L10,5 L0,10 z"/></marker>
+        </defs>
+
+        <rect class="zone-browser" x="20" y="20" width="520" height="560" rx="12"/>
+        <text class="zone-label" x="40" y="46">CHROME EXTENSION</text>
+        <rect class="zone-server" x="680" y="20" width="300" height="560" rx="12"/>
+        <text class="zone-label" x="700" y="46">PYTHON SERVER · 127.0.0.1:8765</text>
+
+        <!-- Browser boxes -->
+        <rect class="box" x="40" y="60" width="220" height="80" rx="8"/>
+        <text class="box-title" x="56" y="88">Popup</text>
+        <text class="box-file" x="56" y="108">popup.js</text>
+        <text class="box-desc" x="56" y="126">Start button and settings</text>
+
+        <rect class="box" x="310" y="60" width="210" height="80" rx="8"/>
+        <text class="box-title" x="326" y="88">Service worker</text>
+        <text class="box-file" x="326" y="108">background.js</text>
+        <text class="box-desc" x="326" y="126">Passes messages, keeps state</text>
+
+        <rect class="box" x="40" y="250" width="220" height="90" rx="8"/>
+        <text class="box-title" x="56" y="278">Web page</text>
+        <text class="box-file" x="56" y="298">content.js</text>
+        <text class="box-desc" x="56" y="316">Plays the video, draws subtitles</text>
+
+        <rect class="box" x="310" y="250" width="210" height="90" rx="8"/>
+        <text class="box-title" x="326" y="278">Offscreen document</text>
+        <text class="box-file" x="326" y="298">offscreen.js</text>
+        <text class="box-desc" x="326" y="316">Records audio, holds WebSocket</text>
+
+        <rect class="box" x="310" y="460" width="210" height="80" rx="8"/>
+        <text class="box-title" x="326" y="488">AudioWorklet</text>
+        <text class="box-file" x="326" y="508">audio-processor.js</text>
+        <text class="box-desc" x="326" y="526">Mono · 16 kHz · int16</text>
+
+        <!-- Server boxes -->
+        <rect class="box" x="700" y="250" width="260" height="90" rx="8"/>
+        <text class="box-title" x="716" y="278">WebSocket endpoint</text>
+        <text class="box-file" x="716" y="298">server.py</text>
+        <text class="box-desc" x="716" y="316">One session per captured tab</text>
+
+        <rect class="box" x="700" y="372" width="260" height="76" rx="8"/>
+        <text class="box-title" x="716" y="398">Sentence splitter</text>
+        <text class="box-file" x="716" y="417">streaming.py</text>
+        <text class="box-desc" x="716" y="435">Partial or final, drops hallucinations</text>
+
+        <rect class="box" x="700" y="490" width="125" height="76" rx="8"/>
+        <text class="box-title" x="714" y="516">Whisper</text>
+        <text class="box-file" x="714" y="535">asr.py</text>
+        <text class="box-desc" x="714" y="553">large-v3-turbo</text>
+
+        <rect class="box" x="835" y="490" width="125" height="76" rx="8"/>
+        <text class="box-title" x="849" y="516">Qwen3-4B</text>
+        <text class="box-file" x="849" y="535">translator.py</text>
+        <text class="box-desc" x="849" y="553">Context-aware</text>
+
+        <!-- Wires -->
+        <path class="wire control" d="M260,100 H306" marker-end="url(#h-control)"/>
+        <path class="wire control" d="M390,140 V246" marker-end="url(#h-control)"/>
+        <path class="wire audio" d="M260,295 H306" marker-end="url(#h-audio)"/>
+        <path class="wire audio" d="M380,340 V456" marker-end="url(#h-audio)"/>
+        <path class="wire audio" d="M450,460 V344" marker-end="url(#h-audio)"/>
+        <path class="wire audio" d="M520,280 H696" marker-end="url(#h-audio)"/>
+        <path class="wire audio" d="M830,340 V368" marker-end="url(#h-audio)"/>
+        <path class="wire audio" d="M762,448 V486" marker-end="url(#h-audio)"/>
+        <path class="wire text" d="M898,448 V486" marker-end="url(#h-text)"/>
+        <path class="wire text" d="M700,320 H524" marker-end="url(#h-text)"/>
+        <path class="wire text" d="M470,250 V144" marker-end="url(#h-text)"/>
+        <path class="wire text" d="M330,140 V200 H150 V246" marker-end="url(#h-text)"/>
+
+        <text class="wire-label" x="608" y="268">binary audio</text>
+        <text class="wire-label" x="608" y="345">JSON subtitles</text>
+
+        <!-- Step badges -->
+        <g class="badge control"><circle cx="284" cy="82" r="10"/><text x="284" y="82">1</text></g>
+        <g class="badge control"><circle cx="374" cy="194" r="10"/><text x="374" y="194">2</text></g>
+        <g class="badge audio"><circle cx="284" cy="277" r="10"/><text x="284" y="277">3</text></g>
+        <g class="badge audio"><circle cx="364" cy="400" r="10"/><text x="364" y="400">4</text></g>
+        <g class="badge audio"><circle cx="466" cy="400" r="10"/><text x="466" y="400">5</text></g>
+        <g class="badge audio"><circle cx="560" cy="268" r="10"/><text x="560" y="268">6</text></g>
+        <g class="badge audio"><circle cx="848" cy="354" r="10"/><text x="848" y="354">7</text></g>
+        <g class="badge audio"><circle cx="744" cy="467" r="10"/><text x="744" y="467">8</text></g>
+        <g class="badge text"><circle cx="916" cy="467" r="10"/><text x="916" y="467">9</text></g>
+        <g class="badge text"><circle cx="560" cy="345" r="10"/><text x="560" y="345">10</text></g>
+        <g class="badge text"><circle cx="488" cy="194" r="10"/><text x="488" y="194">11</text></g>
+        <g class="badge text"><circle cx="240" cy="200" r="10"/><text x="240" y="200">12</text></g>
+      </svg>
+    </div>
+  </section>
+
+  <section class="prose">
+    <h2>The twelve steps</h2>
+    <ol class="steps">
+      <li><div><strong>You click Start.</strong> The popup asks Chrome for a capture ticket (<code>streamId</code>) for this tab and sends it to the service worker. <span class="where">popup.js</span></div></li>
+      <li><div><strong>The service worker opens the offscreen document</strong> and hands it the ticket and your language settings. Service workers can't record audio, so a hidden page does it. <span class="where">background.js</span></div></li>
+      <li class="audio"><div><strong>The tab's audio is captured.</strong> Chrome mutes the tab while it is captured, so the offscreen page plays the audio back to your speakers. <span class="where">offscreen.js</span></div></li>
+      <li class="audio"><div><strong>Raw audio goes to the AudioWorklet</strong> as 48,000 stereo samples per second. <span class="where">offscreen.js</span></div></li>
+      <li class="audio"><div><strong>The worklet converts it</strong> to mono, 16,000 samples per second, 16-bit integers, and posts a chunk every 100 ms. <span class="where">audio-processor.js</span></div></li>
+      <li class="audio"><div><strong>Each chunk goes over the WebSocket</strong> as binary data, about 32 KB per second. <span class="where">offscreen.js → server.py</span></div></li>
+      <li class="audio"><div><strong>The server adds the chunk to the tab's buffer.</strong> Every half second, it processes the buffer. <span class="where">server.py → streaming.py</span></div></li>
+      <li class="audio"><div><strong>Whisper transcribes the whole buffer</strong> in the original language and returns timed segments. Silence skips this step entirely. <span class="where">asr.py</span></div></li>
+      <li class="text"><div><strong>Finished sentences are translated</strong> into English and/or Vietnamese by a small AI model that sees the previous lines, so mom, son, oppa and senpai survive. The unfinished sentence is translated too, and the finished one reuses that translation. <span class="where">translator.py</span></div></li>
+      <li class="text"><div><strong>The server sends JSON back:</strong> a <code>partial</code> event for text still being spoken, a <code>final</code> event with translations for finished sentences. <span class="where">server.py → offscreen.js</span></div></li>
+      <li class="text"><div><strong>The offscreen page forwards the event</strong> to the service worker, because only the service worker can message a tab. <span class="where">offscreen.js → background.js</span></div></li>
+      <li class="text"><div><strong>The service worker sends it to the tab,</strong> and the content script draws it: translation in bold, original underneath, unfinished text faded. <span class="where">background.js → content.js</span></div></li>
+    </ol>
+  </section>
+
+  <section>
+    <div class="prose" style="display:grid;gap:12px">
+      <h2>Inside step 8: partial or final?</h2>
+      <p>Every half second, Whisper re-reads everything not yet committed. A segment is final once the speech has moved past it. The last segment might still be mid-sentence, so it stays in the buffer and is shown, already translated, until the next pass.</p>
+    </div>
+    <div class="figure">
+      <svg viewBox="0 0 1000 250" role="img" aria-label="A 6 second buffer: two finished segments are committed, the last one stays pending">
+        <!-- 150 px per second, buffer starts at x=50 -->
+        <text class="note-strong" x="50" y="34">Audio buffer, 6.0 s</text>
+        <rect class="guard" x="830" y="56" width="120" height="64"/>
+        <line class="guard-edge" x1="830" y1="50" x2="830" y2="126"/>
+        <text class="note" x="890" y="44" text-anchor="middle">last 0.8 s: too recent</text>
+
+        <rect class="seg-final" x="50" y="64" width="300" height="48" rx="6"/>
+        <text class="seg-text" x="200" y="88">"First."</text>
+        <rect class="seg-final" x="365" y="64" width="285" height="48" rx="6"/>
+        <text class="seg-text" x="507" y="88">"Second."</text>
+        <rect class="seg-pending" x="665" y="64" width="270" height="48" rx="6"/>
+        <text class="seg-text" x="800" y="88">"Third…"</text>
+
+        <line class="cut" x1="650" y1="52" x2="650" y2="124"/>
+        <text class="note-strong" x="650" y="44" text-anchor="middle">cut here</text>
+
+        <line class="axis" x1="50" y1="136" x2="950" y2="136"/>
+        <text class="tick" x="50" y="156">0 s</text>
+        <text class="tick" x="200" y="156">1</text>
+        <text class="tick" x="350" y="156">2</text>
+        <text class="tick" x="500" y="156">3</text>
+        <text class="tick" x="650" y="156">4</text>
+        <text class="tick" x="800" y="156">5</text>
+        <text class="tick" x="950" y="156">6 s</text>
+
+        <path class="bracket" d="M50,176 V184 H650 V176"/>
+        <text class="note-strong" x="350" y="206" text-anchor="middle">final: translated, shown in bold, removed from the buffer</text>
+        <path class="bracket" d="M665,176 V184 H935 V176"/>
+        <text class="note-strong" x="800" y="206" text-anchor="middle">partial: shown, kept</text>
+        <text class="note" x="800" y="226" text-anchor="middle">kept, heard again next pass</text>
+      </svg>
+    </div>
+    <p class="prose" style="color:var(--muted)">If the speaker pauses for 0.6 s after the last segment, everything becomes final. If the buffer reaches 10 s, everything becomes final too, so subtitles never fall far behind.</p>
+  </section>
+</div>
